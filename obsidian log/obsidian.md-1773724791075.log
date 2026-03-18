@@ -1,0 +1,52 @@
+app.js:1 Obsidian Developer Console
+plugin:obsidian-git:366 loading Git plugin: v2.32.1
+plugin:dataview:20478 Dataview: version 0.5.68 (requires obsidian 0.13.11)
+plugin:obsidian-outliner:3354 Loading obsidian-outliner
+plugin:editing-toolbar:9 editingToolbar v3.1.13 loaded
+plugin:table-editor-obsidian:183 loading markdown-table-editor plugin
+plugin:obsidian-admonition:479 Obsidian Admonition loaded
+plugin:obsidian-auto-link-title:437 loading obsidian-auto-link-title
+plugin:obsidian-icon-folder:6483 loading iconize
+plugin:obsidian-banners:28 Loading Banners...
+plugin:callout-copy-buttons:876 Callout Copy Buttons: Loading Callout Copy Button plugin
+VM423 plugin:ai-study-sidekick:79 AI Study Sidekick loaded
+plugin:obsidian-excalidraw-plugin:8 Initialized Excalidraw Image Cache
+plugin:dataview:13006 Dataview: all 1202 files have been indexed in 0.609s (1202 cached, 0 skipped).
+VM632 plugin:ai-study-sidekick:79 AI Study Sidekick loaded
+plugin:ai-study-sidekick:79 AI Study Sidekick loaded
+0dbf3d54-f279-4ce1-a6d2-22a26d8bbd6e:43 Uncaught SyntaxError: Unexpected token '<' (at 0dbf3d54-f279-4ce1-a6d2-22a26d8bbd6e:43:10579)
+plugin:ai-study-sidekick:71 Parent pdfDoc init failed (AI features may be limited): Error: No "GlobalWorkerOptions.workerSrc" specified.
+    at get workerSrc (plugin:ai-study-sidekick:59:215388)
+    at #l (plugin:ai-study-sidekick:59:213903)
+    at new i (plugin:ai-study-sidekick:59:213587)
+    at i.create (plugin:ai-study-sidekick:59:215314)
+    at ad (plugin:ai-study-sidekick:59:200319)
+    at Nl.loadPdf (plugin:ai-study-sidekick:71:1992)
+    at async Nl.setState (plugin:ai-study-sidekick:69:86049)
+loadPdf @ plugin:ai-study-sidekick:71
+await in loadPdf
+setState @ plugin:ai-study-sidekick:69
+(anonymous) @ app.js:1
+(anonymous) @ app.js:1
+(anonymous) @ app.js:1
+a @ app.js:1
+Promise.then
+l @ app.js:1
+(anonymous) @ app.js:1
+g @ app.js:1
+(anonymous) @ app.js:1
+eval @ plugin:obsidian-annotator:71679
+o @ plugin:obsidian-annotator:22
+eval @ plugin:obsidian-kanban:67
+o @ plugin:obsidian-kanban:33
+eval @ plugin:obsidian-excalidraw-plugin:8
+s @ plugin:obsidian-excalidraw-plugin:8
+openStudyWorkspaceWithFile @ plugin:ai-study-sidekick:79
+eval @ plugin:ai-study-sidekick:79
+e.handleEvent @ app.js:1
+click @ app.js:1
+apply @ C:\Program Files\Obsidian\resources\app.asar\node_modules\@electron\remote\dist\src\renderer\callbacks-registry.js:54
+(anonymous) @ C:\Program Files\Obsidian\resources\app.asar\node_modules\@electron\remote\dist\src\renderer\remote.js:353
+(anonymous) @ C:\Program Files\Obsidian\resources\app.asar\node_modules\@electron\remote\dist\src\renderer\remote.js:335
+emit @ node:events:518
+onMessage @ node:electron/js2c/renderer_init:2

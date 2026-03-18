@@ -1,0 +1,474 @@
+/* ── PDF View ─────────────────────────────────────────────────────────────── */
+
+.pdf-study-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--background-secondary);
+}
+
+/* Toolbar */
+.pdf-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
+  font-size: 13px;
+}
+
+.pdf-page-num {
+  color: var(--text-muted);
+  margin-right: auto;
+}
+
+.pdf-toolbar-btn {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+}
+.pdf-toolbar-btn:hover { background: var(--interactive-hover); }
+
+.pdf-zoom-btn {
+  padding: 4px 8px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.pdf-zoom-pct {
+  min-width: 42px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Selection tooltip */
+.pdf-selection-tooltip {
+  position: fixed;
+  display: flex;
+  gap: 4px;
+  z-index: 9999;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  padding: 4px 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.pdf-selection-tooltip button {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border: none;
+}
+
+.pdf-selection-tooltip button:hover {
+  opacity: 0.9;
+}
+
+/* ── Message action buttons (Add to Notes, Copy) ─────────────────────────── */
+
+.message-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--background-modifier-border);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.chat-message:hover .message-actions { opacity: 1; }
+
+.msg-action-btn {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  background: var(--interactive-normal);
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+}
+.msg-action-btn:hover {
+  background: var(--interactive-hover);
+  color: var(--text-normal);
+}
+
+/* ── Chat Tab Bar ─────────────────────────────────────────────────────────── */
+
+.chat-tab-bar {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
+  background: var(--background-primary);
+}
+
+.chat-tab {
+  flex: 1;
+  padding: 5px 0;
+  border-radius: 4px 4px 0 0;
+  font-size: 12px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-bottom: none;
+  transition: background 0.15s, color 0.15s;
+}
+
+.chat-tab.active {
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  border-color: var(--background-modifier-border);
+  border-bottom-color: var(--background-secondary);
+  margin-bottom: -1px;
+}
+
+.chat-tab.chat-export-btn {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  background: var(--interactive-normal);
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  margin-bottom: 0;
+}
+.chat-tab.chat-export-btn:hover { background: var(--interactive-hover); color: var(--text-normal); }
+
+/* ── Highlights Panel ─────────────────────────────────────────────────────── */
+
+.highlights-panel {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.highlights-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+  padding: 24px 12px;
+  white-space: pre-line;
+  line-height: 1.6;
+}
+
+.hl-group-header {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.hl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hl-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.hl-swatch {
+  width: 10px;
+  min-width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 4px;
+  border: 1px solid rgba(0,0,0,0.15);
+  flex-shrink: 0;
+}
+
+.hl-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.hl-text {
+  font-size: 12px;
+  color: var(--text-normal);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.hl-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-style: italic;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.hl-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.hl-action-btn {
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  line-height: 1.4;
+}
+.hl-action-btn:hover {
+  background: var(--interactive-hover);
+  color: var(--text-normal);
+  border-color: var(--background-modifier-border);
+}
+.hl-action-delete:hover { color: var(--text-error); }
+
+/* ── Chat View ────────────────────────────────────────────────────────────── */
+
+.study-chat-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  font-size: 14px;
+}
+
+/* Summarize Chapter button */
+.generate-takeaways-btn {
+  margin: 8px 12px 4px;
+  padding: 7px 12px;
+  width: calc(100% - 24px);
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border: none;
+  flex-shrink: 0;
+}
+.generate-takeaways-btn:hover { opacity: 0.9; }
+
+/* Progress text */
+.chat-progress {
+  padding: 4px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* Message list */
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chat-message {
+  max-width: 100%;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.message-content {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.chat-message-user {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  align-self: flex-end;
+  max-width: 85%;
+}
+
+.chat-message-assistant {
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  align-self: flex-start;
+  width: 100%;
+}
+
+.message-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+  opacity: 0.7;
+}
+
+.message-content ul  { margin: 4px 0; padding-left: 18px; }
+.message-content li  { margin: 2px 0; }
+.message-content h3,
+.message-content h4  { margin: 8px 0 4px; font-size: 13px; }
+.message-content p   { margin: 4px 0; }
+
+/* Input area */
+.chat-input-area {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
+}
+
+.chat-input {
+  width: 100%;
+  resize: none;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+.chat-input:focus { outline: none; border-color: var(--interactive-accent); }
+
+.chat-input-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chat-token-count {
+  font-size: 11px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.chat-send-btn {
+  padding: 6px 18px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border: none;
+  flex-shrink: 0;
+}
+.chat-send-btn:hover:not(:disabled) { opacity: 0.9; }
+.chat-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── LaTeX / Math rendering in chat ─────────────────────────────────────── */
+
+.message-content .msg-text { display: contents; }
+
+/* Block math — center it with breathing room */
+.message-content mjx-container[display="true"] {
+  display: block;
+  overflow-x: auto;
+  margin: 8px 0;
+  text-align: center;
+}
+
+/* Inline math — stay in flow */
+.message-content mjx-container:not([display="true"]) {
+  display: inline;
+}
+
+/* ── Note Edit Modal ──────────────────────────────────────────────────────── */
+
+.note-edit-modal .modal-content {
+  padding: 16px;
+}
+
+.highlight-preview {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  background: var(--background-secondary);
+  border-radius: 6px;
+  border-left: 3px solid var(--interactive-accent);
+}
+
+.highlight-preview blockquote {
+  margin: 0;
+  font-style: italic;
+  font-size: 13px;
+  color: var(--text-normal);
+  line-height: 1.5;
+}
+
+.highlight-preview small {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.note-textarea {
+  width: 100%;
+  resize: vertical;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  line-height: 1.5;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  display: block;
+}
+
+.note-modal-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.note-modal-buttons button {
+  padding: 6px 14px;
+  border-radius: 5px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid var(--background-modifier-border);
+}
+
+.note-modal-buttons .mod-warning {
+  background: var(--background-modifier-error);
+  color: var(--text-error);
+}
+
+.note-modal-buttons .mod-cta {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}

@@ -1,0 +1,10 @@
+{
+  "id": "ai-study-sidekick",
+  "name": "AI Study Sidekick",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Side-by-side PDF viewer with AI chat, highlights, and chapter takeaways.",
+  "author": "Luthfi Aminulloh",
+  "authorUrl": "",
+  "isDesktopOnly": true
+}

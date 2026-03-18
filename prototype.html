@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Study Sidekick — Prototype</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:    #1e1e2e; --bg2: #181825; --bg3: #313244;
+  --bdr:   #45475a; --txt: #cdd6f4; --muted: #6c7086;
+  --acc:   #89b4fa; --acc2: #1e1e2e;
+}
+body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; background:var(--bg2); color:var(--txt); height:100vh; overflow:hidden; display:flex; flex-direction:column; }
+
+/* settings bar */
+#sbar { display:flex; align-items:center; gap:8px; padding:6px 12px; background:var(--bg3); border-bottom:1px solid var(--bdr); flex-shrink:0; font-size:12px; flex-wrap:wrap; }
+#sbar label { color:var(--muted); }
+#sbar select,#sbar input { background:var(--bg2); color:var(--txt); border:1px solid var(--bdr); border-radius:4px; padding:3px 6px; font-size:12px; }
+.sep { flex:1; }
+
+/* main */
+#main { display:flex; flex:1; overflow:hidden; }
+
+/* pdf panel */
+#pp { width:70%; display:flex; flex-direction:column; overflow:hidden; min-width:300px; }
+#rh { width:4px; background:var(--bdr); cursor:col-resize; flex-shrink:0; transition:background .15s; }
+#rh:hover,#rh.on { background:var(--acc); }
+
+/* toolbar */
+#tb { display:flex; align-items:center; gap:8px; padding:6px 12px; background:var(--bg); border-bottom:1px solid var(--bdr); flex-shrink:0; }
+#pnum { color:var(--muted); margin-right:auto; font-size:12px; }
+.btn { font-size:12px; padding:4px 10px; border-radius:4px; cursor:pointer; background:var(--bg3); color:var(--txt); border:1px solid var(--bdr); }
+.btn:hover { background:var(--bdr); }
+.zbtn { padding:4px 8px; font-size:15px; font-weight:700; line-height:1; }
+#zpct { min-width:42px; text-align:center; font-size:12px; color:var(--muted); }
+
+/* pdf scroll */
+#pscroll { flex:1; overflow-y:auto; overflow-x:auto; padding:16px; background:var(--bg2); }
+#ppages  { display:flex; flex-direction:column; align-items:center; gap:16px; }
+
+/* drop zone */
+#dz { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:300px; gap:16px; color:var(--muted); border:2px dashed var(--bdr); border-radius:12px; padding:40px; cursor:pointer; transition:border-color .15s; }
+#dz:hover,#dz.over { border-color:var(--acc); color:var(--txt); }
+#dz h3 { font-size:18px; font-weight:500; }
+#obtn { padding:10px 28px; font-size:15px; background:var(--acc); color:var(--acc2); border:none; border-radius:6px; cursor:pointer; font-weight:500; }
+#fi { display:none; }
+
+/* page */
+.page { position:relative; box-shadow:0 2px 12px rgba(0,0,0,.5); flex-shrink:0; background:#fff; }
+.page.ph { background:#e0e0e0; }
+.page.ph::after { content:''; display:block; width:100%; height:100%; }
+.page canvas { display:block; position:absolute; top:0; left:0; }
+
+/* ── Manual text layer ─────────────────────────────────────────────────── */
+/* We create spans ourselves from page.getTextContent(), so no pdfjs CSS  */
+/* variable magic needed. Spans cover text for selection; color:transparent */
+.tl {
+  position:absolute; top:0; left:0;
+  overflow:hidden; z-index:3;
+  user-select:text; -webkit-user-select:text;
+}
+.tl span {
+  position:absolute;
+  white-space:pre;
+  color:transparent;
+  cursor:text;
+  transform-origin:0% 100%;  /* pivot at bottom-left = baseline */
+}
+.tl ::selection { background:rgba(70,130,255,.35); color:transparent; }
+
+/* highlight overlay */
+.hl { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index:2; }
+.hlspot { position:absolute; border-radius:2px; mix-blend-mode:multiply; pointer-events:none; }
+
+/* tooltip */
+#tip { position:fixed; display:none; gap:4px; z-index:9999; background:var(--bg); border:1px solid var(--bdr); border-radius:6px; padding:4px 6px; box-shadow:0 4px 16px rgba(0,0,0,.4); }
+#tip button { font-size:12px; padding:4px 10px; border-radius:4px; cursor:pointer; background:var(--acc); color:var(--acc2); border:none; }
+#tip button:hover { opacity:.9; }
+
+/* ── Note / highlight modal ───────────────────────────────────────────────── */
+#nm-overlay {
+  display:none; position:fixed; inset:0; z-index:10000;
+  background:rgba(0,0,0,.6); align-items:center; justify-content:center;
+}
+#nm-overlay.open { display:flex; }
+#nm-box {
+  background:var(--bg); border:1px solid var(--bdr); border-radius:10px;
+  padding:20px; width:360px; max-width:90vw; display:flex; flex-direction:column; gap:12px;
+  box-shadow:0 8px 32px rgba(0,0,0,.5);
+}
+#nm-quote {
+  font-size:12px; font-style:italic; color:var(--muted);
+  border-left:3px solid var(--acc); padding:6px 10px;
+  background:var(--bg3); border-radius:0 6px 6px 0;
+  max-height:80px; overflow-y:auto; line-height:1.4;
+}
+#nm-note {
+  width:100%; resize:vertical; border-radius:6px; padding:8px 10px;
+  font-size:13px; border:1px solid var(--bdr);
+  background:var(--bg2); color:var(--txt); line-height:1.4;
+  min-height:80px; font-family:inherit;
+}
+#nm-note:focus { outline:none; border-color:var(--acc); }
+#nm-btns { display:flex; gap:8px; justify-content:flex-end; }
+#nm-btns button { padding:6px 14px; border-radius:5px; font-size:13px; cursor:pointer; border:1px solid var(--bdr); background:var(--bg3); color:var(--txt); }
+#nm-del  { color:#f38ba8 !important; border-color:#f38ba8 !important; margin-right:auto; }
+#nm-del:hover  { background:#f38ba8 !important; color:var(--bg) !important; }
+#nm-save { background:var(--acc) !important; color:var(--acc2) !important; border-color:var(--acc) !important; }
+
+/* chat */
+#cp { flex:1; display:flex; flex-direction:column; overflow:hidden; font-size:14px; background:var(--bg); }
+#ctog { display:flex; gap:4px; padding:8px 12px 4px; flex-shrink:0; border-bottom:1px solid var(--bdr); }
+.tbtn { flex:1; padding:5px 0; border-radius:4px; font-size:12px; cursor:pointer; background:var(--bg3); color:var(--muted); border:1px solid var(--bdr); transition:background .15s; }
+.tbtn.on { background:var(--acc); color:var(--acc2); border-color:var(--acc); }
+#tkbtn { margin:8px 12px 4px; padding:7px 12px; border-radius:5px; font-size:13px; font-weight:500; cursor:pointer; background:var(--acc); color:var(--acc2); border:none; flex-shrink:0; }
+#tkbtn:hover { opacity:.9; }
+#tkbtn:disabled { opacity:.5; cursor:not-allowed; }
+#prog { display:none; padding:4px 12px; font-size:12px; color:var(--muted); flex-shrink:0; }
+#msgs { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:12px; }
+.msg { max-width:100%; border-radius:8px; padding:8px 12px; font-size:13px; line-height:1.5; user-select:text; }
+.mu  { background:var(--acc); color:var(--acc2); align-self:flex-end; max-width:85%; }
+.ma  { background:var(--bg3); color:var(--txt); border:1px solid var(--bdr); width:100%; }
+.ml  { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; opacity:.7; }
+.mb ul { margin:4px 0; padding-left:18px; }
+.mb li { margin:2px 0; }
+.mb h3,.mb h4 { margin:8px 0 4px; font-size:13px; }
+.mb p  { margin:4px 0; }
+.mb code { background:rgba(255,255,255,.1); padding:1px 4px; border-radius:3px; font-size:12px; }
+#iarea { display:flex; flex-direction:column; gap:6px; padding:8px 12px 12px; border-top:1px solid var(--bdr); flex-shrink:0; }
+#inp { width:100%; resize:none; border-radius:6px; padding:8px 10px; font-size:13px; border:1px solid var(--bdr); background:var(--bg2); color:var(--txt); line-height:1.4; }
+#inp:focus { outline:none; border-color:var(--acc); }
+#sbtn { align-self:flex-end; padding:6px 18px; border-radius:5px; font-size:13px; font-weight:500; cursor:pointer; background:var(--acc); color:var(--acc2); border:none; }
+#sbtn:hover:not(:disabled) { opacity:.9; }
+#sbtn:disabled { opacity:.5; cursor:not-allowed; }
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--bdr); border-radius:3px; }
+</style>
+</head>
+<body>
+
+<div id="sbar">
+  <label>Provider:</label>
+  <select id="prov">
+    <option value="anthropic">Anthropic Claude</option>
+    <option value="local">Local LLM (via proxy)</option>
+  </select>
+
+  <div id="as" style="display:flex;align-items:center;gap:8px">
+    <label>API Key:</label>
+    <input type="password" id="akey" placeholder="sk-ant-…" style="width:190px">
+    <label>Model:</label>
+    <select id="amod">
+      <option value="claude-sonnet-4-6">claude-sonnet-4-6</option>
+      <option value="claude-opus-4-6">claude-opus-4-6</option>
+      <option value="claude-haiku-4-5-20251001">claude-haiku-4-5</option>
+    </select>
+  </div>
+
+  <!-- Local LLM: requests go through server.py proxy at /api/* to avoid CORS -->
+  <div id="ls" style="display:none;align-items:center;gap:8px">
+    <label>Model:</label>
+    <input type="text" id="lmod" value="qwen/qwen3-vl-4b" style="width:160px">
+    <span style="color:var(--muted);font-size:11px">→ proxied via server.py to LM Studio</span>
+  </div>
+
+  <div class="sep"></div>
+  <span id="st" style="font-size:11px;color:var(--muted)">No PDF loaded</span>
+</div>
+
+<div id="main">
+  <div id="pp">
+    <div id="tb">
+      <span id="pnum">Page —</span>
+      <button class="btn zbtn" id="zout">−</button>
+      <span id="zpct">—</span>
+      <button class="btn zbtn" id="zin">+</button>
+      <button class="btn" id="ffit">Fit</button>
+      <button class="btn" id="shl">⬇ Highlights</button>
+    </div>
+    <div id="pscroll">
+      <div id="ppages">
+        <div id="dz">
+          <h3>AI Study Sidekick</h3>
+          <p>Drop a PDF here or click to open</p>
+          <button id="obtn">Open PDF</button>
+          <input type="file" id="fi" accept=".pdf">
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="rh"></div>
+  <div id="cp">
+    <div id="ctog">
+      <button class="tbtn on" id="pbtn">Active Page</button>
+      <button class="tbtn"    id="chbtn">Chapter Context</button>
+    </div>
+    <button id="tkbtn">✦ Generate Chapter Takeaways</button>
+    <div id="prog"></div>
+    <div id="msgs">
+      <div class="msg ma"><div class="ml">AI</div><div class="mb"><p>Open a PDF to start. Select text to highlight or ask questions.</p></div></div>
+    </div>
+    <div id="iarea">
+      <textarea id="inp" rows="3" placeholder="Ask about this page… (Enter to send, Shift+Enter for newline)"></textarea>
+      <button id="sbtn">Send</button>
+    </div>
+  </div>
+</div>
+
+<div id="tip">
+  <button id="hlbtn">Highlight</button>
+  <button id="askbtn">Ask AI</button>
+</div>
+
+<!-- Highlight note modal -->
+<div id="nm-overlay">
+  <div id="nm-box">
+    <div id="nm-quote"></div>
+    <textarea id="nm-note" placeholder="Add a note about this highlight…"></textarea>
+    <div id="nm-btns">
+      <button id="nm-del">Delete highlight</button>
+      <button id="nm-cancel">Cancel</button>
+      <button id="nm-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as pdfjsLib from 'https://unpkg.com/pdfjs-dist@5.5.207/build/pdf.min.mjs';
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@5.5.207/build/pdf.worker.min.mjs';
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let pdfDoc = null, scale = 1.5, curPage = 0, totalPages = 0;
+let ctxMode = 'page', chapRange = null, outline = [];
+let highlights = [], messages = [], busy = false, pending = null;
+
+// pageInfo[i] = { page, viewport, width, height }
+const pageInfo = [];
+let renderObs = null, pageObs = null;
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem('ssk2') || '{}');
+    if (s.prov) $('prov').value = s.prov;
+    if (s.akey) $('akey').value = s.akey;
+    if (s.amod) $('amod').value = s.amod;
+    if (s.lmod) $('lmod').value = s.lmod;
+    updateProvUI();
+  } catch {}
+}
+function saveSetting() {
+  localStorage.setItem('ssk2', JSON.stringify({ prov:$('prov').value, akey:$('akey').value, amod:$('amod').value, lmod:$('lmod').value }));
+}
+function updateProvUI() {
+  const p = $('prov').value;
+  $('as').style.display = p === 'anthropic' ? 'flex' : 'none';
+  $('ls').style.display = p === 'local'     ? 'flex' : 'none';
+}
+const $ = id => document.getElementById(id);
+const setStatus = t => $('st').textContent = t;
+
+// ── AI ────────────────────────────────────────────────────────────────────────
+async function ai(msgs, sys) {
+  return $('prov').value === 'anthropic' ? aiAnthropic(msgs, sys) : aiLocal(msgs, sys);
+}
+
+async function aiAnthropic(msgs, sys) {
+  const key = $('akey').value.trim();
+  if (!key) throw new Error('Anthropic API key not set.');
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key':key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-allow-browser':'true', 'content-type':'application/json' },
+    body: JSON.stringify({ model:$('amod').value, max_tokens:4096, system:sys, messages:msgs }),
+  });
+  if (!r.ok) { const e = await r.json().catch(()=>({})); throw new Error(e.error?.message||`HTTP ${r.status}`); }
+  return (await r.json()).content[0].text;
+}
+
+async function aiLocal(msgs, sys) {
+  // POST to /api/v1/chat/completions — proxied by server.py to LM Studio
+  // This avoids CORS. Run: python server.py
+  const model = $('lmod').value.trim();
+  const r = await fetch('/api/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type':'application/json' },
+    body: JSON.stringify({ model, messages:[{role:'system',content:sys},...msgs], temperature:0.7, max_tokens:4096 }),
+  });
+  if (!r.ok) {
+    const e = await r.json().catch(()=>({}));
+    throw new Error(e.error?.message || `LM Studio error HTTP ${r.status} — is server.py running?`);
+  }
+  return (await r.json()).choices[0].message.content;
+}
+
+async function extractText(pi) {
+  if (!pdfDoc || !pageInfo[pi]) return '';
+  try { return (await pageInfo[pi].page.getTextContent()).items.map(i=>i.str).join(' '); } catch { return ''; }
+}
+async function buildCtx() {
+  if (!pdfDoc) return '';
+  if (ctxMode === 'page') return extractText(curPage);
+  const r = chapRange ?? { start:Math.max(0,curPage-2), end:Math.min(totalPages-1,curPage+7) };
+  const ps = Array.from({length:Math.min(r.end-r.start+1,20)},(_,i)=>r.start+i);
+  return (await Promise.all(ps.map(extractText))).join('\n\n');
+}
+
+// ── Load PDF ──────────────────────────────────────────────────────────────────
+async function loadPdf(buf) {
+  setStatus('Loading…'); highlights=[]; messages=[]; pageInfo.length=0;
+  try {
+    pdfDoc = await pdfjsLib.getDocument({ data:buf }).promise;
+    totalPages = pdfDoc.numPages;
+    renderMessages();
+
+    setStatus(`Reading ${totalPages} pages…`);
+    for (let i=1; i<=totalPages; i++) {
+      const page = await pdfDoc.getPage(i);
+      const vp   = page.getViewport({scale});
+      pageInfo[i-1] = { page, viewport:vp, width:vp.width, height:vp.height };
+    }
+    window._baseW = pageInfo[0].viewport.width / scale;
+    $('pnum').textContent = `Page 1 / ${totalPages}`;
+    setStatus(`${totalPages} pages`);
+
+    await loadOutline();
+    await waitLayout();
+    scale = fitScale();
+    updateZPct();
+    buildPlaceholders();
+    setupRenderObs();
+    setupPageObs();
+  } catch(e) { setStatus('Error: '+e.message); console.error(e); }
+}
+
+const waitLayout = () => new Promise(r => {
+  const check = () => $('pscroll').clientWidth > 0 ? r() : requestAnimationFrame(check);
+  check();
+});
+const fitScale = () => {
+  const avail = $('pscroll').clientWidth - 32;
+  return avail > 0 ? Math.max(0.3, avail / (window._baseW||612)) : 1.5;
+};
+const updateZPct = () => $('zpct').textContent = `${Math.round(scale*100)}%`;
+
+// ── Virtual rendering ─────────────────────────────────────────────────────────
+function buildPlaceholders() {
+  const el = $('ppages');
+  el.innerHTML = '';
+  for (let i=0; i<totalPages; i++) {
+    const vp = pageInfo[i].page.getViewport({scale});
+    pageInfo[i].viewport = vp;
+    pageInfo[i].width    = vp.width;
+    pageInfo[i].height   = vp.height;
+
+    const div = document.createElement('div');
+    div.className = 'page ph';
+    div.dataset.pi       = String(i);
+    div.dataset.rendered = 'false';
+    div.style.width      = `${vp.width}px`;
+    div.style.height     = `${vp.height}px`;
+    el.appendChild(div);
+  }
+}
+
+function setupRenderObs() {
+  renderObs?.disconnect();
+  renderObs = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (e.isIntersecting && e.target.dataset.rendered === 'false') {
+        e.target.dataset.rendered = 'rendering';
+        renderPage(parseInt(e.target.dataset.pi), e.target).catch(err => {
+          console.error(err); e.target.dataset.rendered = 'false';
+        });
+      }
+    }
+  }, { root:$('pscroll'), rootMargin:'800px 0px', threshold:0 });
+  document.querySelectorAll('.page').forEach(el => renderObs.observe(el));
+}
+
+async function renderPage(pi, container) {
+  const { page, viewport } = pageInfo[pi];
+  const dpr = window.devicePixelRatio || 1;
+
+  // Canvas
+  const canvas = document.createElement('canvas');
+  canvas.width  = Math.round(viewport.width  * dpr);
+  canvas.height = Math.round(viewport.height * dpr);
+  canvas.style.width  = `${viewport.width}px`;
+  canvas.style.height = `${viewport.height}px`;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  await page.render({ canvasContext:ctx, viewport }).promise;
+
+  // Highlight overlay
+  const hlLayer = document.createElement('div');
+  hlLayer.className = 'hl';
+  renderHls(pi, hlLayer, viewport);
+
+  // ── Text layer (manual — no pdfjs CSS variable dependency) ─────────────
+  const tl = document.createElement('div');
+  tl.className = 'tl';
+  tl.style.width  = `${viewport.width}px`;
+  tl.style.height = `${viewport.height}px`;
+  await buildTextLayer(page, tl, viewport);
+
+  // Swap in
+  container.classList.remove('ph');
+  container.innerHTML = '';
+  container.appendChild(canvas);
+  container.appendChild(hlLayer);
+  container.appendChild(tl);
+  container.dataset.rendered = 'true';
+}
+
+// ── Manual text layer ─────────────────────────────────────────────────────────
+// Reads text items from pdfjs and places transparent spans at correct positions.
+// Avoids pdfjs TextLayer's --total-scale-factor CSS variable requirement entirely.
+async function buildTextLayer(page, container, viewport) {
+  const { items } = await page.getTextContent();
+
+  for (const item of items) {
+    if (!('str' in item) || !item.str) continue;
+
+    const [a, b, c, d, e, f] = item.transform;
+
+    // Font size in PDF points: magnitude of the vertical vector (c, d)
+    const fontSize = Math.hypot(c, d);
+    if (fontSize < 0.5) continue;
+
+    const fontPx = fontSize * scale;
+
+    // Horizontal stretch: ratio of horizontal vector magnitude to font size
+    const hScale = Math.hypot(a, b) / fontSize;
+
+    // Text rotation angle (usually 0 for normal text)
+    const angle = Math.atan2(b, a);
+
+    // Convert PDF baseline origin (e, f) to CSS pixel coords.
+    // viewport.convertToViewportPoint flips Y: PDF y-up → CSS y-down.
+    const [cssX, baseY] = viewport.convertToViewportPoint(e, f);
+
+    const span = document.createElement('span');
+    span.textContent = item.str;
+
+    // top = baseline CSS y − fontPx so the span bottom aligns with the baseline.
+    // transform-origin:0% 100% means transforms pivot at the bottom-left (baseline).
+    span.style.left     = `${cssX}px`;
+    span.style.top      = `${baseY - fontPx}px`;
+    span.style.fontSize = `${fontPx}px`;
+    span.style.fontFamily = 'sans-serif';
+
+    let xform = '';
+    if (Math.abs(angle)  > 0.001) xform += `rotate(${-angle}rad) `;
+    if (Math.abs(hScale - 1) > 0.01) xform += `scaleX(${hScale})`;
+    if (xform.trim()) span.style.transform = xform.trim();
+
+    container.appendChild(span);
+  }
+}
+
+// ── Highlights ────────────────────────────────────────────────────────────────
+function renderHls(pi, layer, viewport) {
+  layer.innerHTML = '';
+  highlights.filter(h=>h.pageIndex===pi).forEach(h => addHlSpot(h, layer, viewport));
+}
+function addHlSpot(hl, layer, viewport) {
+  // Render one strip per text-line rect (hl.rects), not one big bounding box.
+  // Falls back to hl.rect for highlights saved before this change.
+  const color = `rgba(${hl.color.map(c=>Math.round(c*255)).join(',')}, .45)`;
+  for (const r of (hl.rects || [hl.rect])) {
+    const [vx1,vy1,vx2,vy2] = viewport.convertToViewportRectangle([r.x1,r.y1,r.x2,r.y2]);
+    const d = document.createElement('div');
+    d.className = 'hlspot';
+    d.dataset.hlid = hl.id;   // dataset (not id) — multiple divs share one highlight
+    d.style.left       = `${Math.min(vx1,vx2)}px`;
+    d.style.top        = `${Math.min(vy1,vy2)}px`;
+    d.style.width      = `${Math.abs(vx2-vx1)}px`;
+    d.style.height     = `${Math.abs(vy2-vy1)}px`;
+    d.style.background = color;
+    if (hl.note) d.title = hl.note;
+    layer.appendChild(d);
+  }
+}
+
+// ── Selection & tooltip ───────────────────────────────────────────────────────
+// Document-level mouseup catches all releases, regardless of which element
+// the drag ended on. Small timeout lets the browser finalize getSelection().
+document.addEventListener('mouseup', e => {
+  if (e.target.closest('#tip')) return;
+  setTimeout(() => {
+    const sel = window.getSelection();
+    const txt = sel?.toString().trim();
+    if (!sel || sel.isCollapsed || !txt) { hideTip(); return; }
+
+    // Walk up from the selection anchor to find the .page container
+    let node = sel.anchorNode;
+    let pageEl = null;
+    while (node) {
+      if (node.nodeType === 1 && node.classList?.contains('page')) { pageEl = node; break; }
+      node = node.parentNode;
+    }
+    if (!pageEl || pageEl.dataset.rendered !== 'true') { hideTip(); return; }
+
+    const pi     = parseInt(pageEl.dataset.pi);
+    const canvas = pageEl.querySelector('canvas');
+    pending = { pi, viewport: pageInfo[pi].viewport, canvas, sel };
+    showTip(e.clientX, e.clientY);
+  }, 20);
+});
+
+// Mousedown: hide tooltip (unless on tooltip), or open note modal for existing hl
+document.addEventListener('mousedown', e => {
+  if (e.target.closest('#tip')) return;
+  hideTip();
+
+  const pageEl = e.target.closest('.page');
+  if (pageEl?.dataset.rendered === 'true') {
+    const pi     = parseInt(pageEl.dataset.pi);
+    const canvas = pageEl.querySelector('canvas');
+    const hl     = findHl(e, pi, pageInfo[pi].viewport, canvas);
+    if (hl) { e.preventDefault(); noteModal(hl); }
+  }
+});
+
+const tip = $('tip');
+function showTip(x, y) {
+  tip.style.display = 'flex';
+  const tw = tip.offsetWidth||160, th = tip.offsetHeight||36;
+  tip.style.left = `${Math.min(x, window.innerWidth  - tw - 8)}px`;
+  tip.style.top  = `${Math.max(8, y - th - 8)}px`;
+}
+function hideTip() { tip.style.display = 'none'; pending = null; }
+
+function findHl(e, pi, viewport, canvas) {
+  const r = canvas.getBoundingClientRect();
+  const [px,py] = viewport.convertToPdfPoint(e.clientX - r.left, e.clientY - r.top);
+  return highlights.find(h => h.pageIndex===pi && px>=h.rect.x1 && px<=h.rect.x2 && py>=h.rect.y1 && py<=h.rect.y2);
+}
+
+// ── Commit highlight ──────────────────────────────────────────────────────────
+function commitHl() {
+  if (!pending) return;
+  const { pi, viewport, canvas, sel } = pending;
+  const hl = selToHl(sel, pi, viewport, canvas);
+  if (!hl) return;
+  highlights.push(hl);
+  const pageEl = document.querySelector(`[data-pi="${pi}"]`);
+  const layer  = pageEl?.querySelector('.hl');
+  if (layer) addHlSpot(hl, layer, viewport);
+  sel.removeAllRanges();
+  hideTip();
+}
+
+function selToHl(sel, pi, viewport, canvas) {
+  if (!sel.rangeCount) return null;
+  const rng    = sel.getRangeAt(0);
+  const rects  = Array.from(rng.getClientRects()).filter(r => r.width>0 && r.height>0);
+  if (!rects.length) return null;
+  const cb = canvas.getBoundingClientRect();
+
+  // One PDF-space rect per client rect (= per line of text selected).
+  // Merge rects that are on the same line (within 2px vertical overlap) to avoid
+  // tiny slivers from sub-pixel rounding in range.getClientRects().
+  const merged = [];
+  const sorted = [...rects].sort((a,b) => a.top - b.top);
+  for (const r of sorted) {
+    const prev = merged[merged.length - 1];
+    if (prev && r.top < prev.bottom - 2) {
+      // Same line — extend the previous rect
+      prev.left   = Math.min(prev.left,   r.left);
+      prev.right  = Math.max(prev.right,  r.right);
+      prev.bottom = Math.max(prev.bottom, r.bottom);
+    } else {
+      merged.push({ left:r.left, top:r.top, right:r.right, bottom:r.bottom });
+    }
+  }
+
+  const prs = merged.map(r => {
+    const [x1,y1] = viewport.convertToPdfPoint(r.left   - cb.left, r.top    - cb.top);
+    const [x2,y2] = viewport.convertToPdfPoint(r.right  - cb.left, r.bottom - cb.top);
+    return { x1:Math.min(x1,x2), y1:Math.min(y1,y2), x2:Math.max(x1,x2), y2:Math.max(y1,y2) };
+  });
+  // Bounding rect kept for hit-testing (findHl)
+  const rect = {
+    x1:Math.min(...prs.map(r=>r.x1)), y1:Math.min(...prs.map(r=>r.y1)),
+    x2:Math.max(...prs.map(r=>r.x2)), y2:Math.max(...prs.map(r=>r.y2)),
+  };
+  return {
+    id:crypto.randomUUID(), pageIndex:pi,
+    quadPoints:prs.flatMap(r=>[r.x1,r.y2, r.x2,r.y2, r.x1,r.y1, r.x2,r.y1]),
+    rects: prs,   // per-line — used for rendering highlight strips
+    rect,         // bounding box — used for hit-testing
+    pdfPageSize:{ width:viewport.width/scale, height:viewport.height/scale },
+    color:[1,0.84,0], selectedText:sel.toString().trim().slice(0,500),
+    note:undefined, noteSource:null, createdAt:new Date().toISOString(),
+  };
+}
+
+function askSel() {
+  if (!pending) return;
+  const txt = pending.sel.toString().trim();
+  commitHl();
+  if (txt) { $('inp').value = `What does this mean: "${txt}"`; sendMsg(); }
+}
+
+// ── Highlight note modal ──────────────────────────────────────────────────────
+let _modalHl = null;
+
+function noteModal(hl) {
+  _modalHl = hl;
+  $('nm-quote').textContent = `"${hl.selectedText || '(no text saved)'}"`;
+  $('nm-note').value = hl.note || '';
+  $('nm-overlay').classList.add('open');
+  setTimeout(() => $('nm-note').focus(), 50);
+}
+
+function closeModal() {
+  $('nm-overlay').classList.remove('open');
+  _modalHl = null;
+}
+
+function saveModal() {
+  if (!_modalHl) return;
+  _modalHl.note = $('nm-note').value.trim();
+  document.querySelectorAll(`[data-hlid="${_modalHl.id}"]`).forEach(el => el.title = _modalHl.note);
+  closeModal();
+}
+
+function deleteHl() {
+  if (!_modalHl) return;
+  const idx = highlights.indexOf(_modalHl);
+  if (idx !== -1) highlights.splice(idx, 1);
+  // Remove overlay spot from every rendered page (handles zoom reflows)
+  document.querySelectorAll(`[data-hlid="${_modalHl.id}"]`).forEach(el => el.remove());
+  closeModal();
+}
+
+$('nm-save').addEventListener('click',   saveModal);
+$('nm-cancel').addEventListener('click', closeModal);
+$('nm-del').addEventListener('click',    deleteHl);
+// Close on overlay backdrop click
+$('nm-overlay').addEventListener('click', e => { if (e.target === $('nm-overlay')) closeModal(); });
+// Ctrl+Enter to save from textarea
+$('nm-note').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) saveModal(); });
+
+// ── Page observer ─────────────────────────────────────────────────────────────
+function setupPageObs() {
+  pageObs?.disconnect();
+  pageObs = new IntersectionObserver(entries => {
+    let best = 0, bi = -1;
+    for (const e of entries) { if (e.intersectionRatio>best) { best=e.intersectionRatio; bi=parseInt(e.target.dataset.pi??'-1'); } }
+    if (bi>=0 && bi!==curPage) {
+      curPage = bi;
+      $('pnum').textContent = `Page ${bi+1} / ${totalPages}`;
+      $('inp').placeholder  = `Ask about page ${bi+1}… (Enter to send, Shift+Enter for newline)`;
+      updateChapCtx(bi);
+    }
+  }, { root:$('pscroll'), threshold:[0,.25,.5,.75,1] });
+  document.querySelectorAll('.page').forEach(el => pageObs.observe(el));
+}
+
+// ── Outline ───────────────────────────────────────────────────────────────────
+async function loadOutline() {
+  try { const raw=await pdfDoc.getOutline(); if (raw) outline=await parseOutline(raw); } catch {}
+}
+async function parseOutline(items) {
+  const out=[];
+  for (const item of items??[]) {
+    try {
+      const dest=typeof item.dest==='string'?await pdfDoc.getDestination(item.dest):item.dest;
+      const pi=dest?.[0]?await pdfDoc.getPageIndex(dest[0]):0;
+      out.push({title:item.title,pageIndex:pi,items:await parseOutline(item.items??[])});
+    } catch {}
+  }
+  return out;
+}
+function updateChapCtx(pi) {
+  if (!outline.length) return;
+  const flat=outline.flatMap(e=>[e,...e.items]).sort((a,b)=>a.pageIndex-b.pageIndex);
+  let s=0,e=totalPages-1;
+  for (let i=0;i<flat.length;i++) { if (flat[i].pageIndex<=pi) { s=flat[i].pageIndex; e=(flat[i+1]?.pageIndex??totalPages)-1; } }
+  chapRange={start:s,end:e};
+}
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+async function sendMsg() {
+  const txt=$('inp').value.trim();
+  if (!txt||busy) return;
+  messages.push({role:'user',content:txt});
+  $('inp').value='';
+  renderMessages();
+  setLoading(true);
+  try {
+    const ctx=await buildCtx();
+    const sys=ctx?`You are a study assistant. Use this content:\n\n${ctx.slice(0,8000)}`:'You are a helpful study assistant.';
+    messages.push({role:'assistant',content:await ai(messages,sys)});
+  } catch(e) { messages.push({role:'assistant',content:`**Error:** ${e.message}`}); }
+  finally { renderMessages(); setLoading(false); }
+}
+
+async function genTakeaways() {
+  if (!pdfDoc||busy) return;
+  const r=chapRange??{start:Math.max(0,curPage-2),end:Math.min(totalPages-1,curPage+7)};
+  setLoading(true); $('prog').style.display='block';
+  try {
+    const n=r.end-r.start+1, sums=[], bs=5;
+    for (let b=0;b<n;b+=bs) {
+      const batch=Array.from({length:Math.min(bs,n-b)},(_,i)=>r.start+b+i);
+      $('prog').textContent=`Summarizing pages ${b+1}–${Math.min(b+bs,n)} of ${n}…`;
+      const res=await Promise.all(batch.map(async pi=>{
+        const t=await extractText(pi);
+        return t.trim()?ai([{role:'user',content:`Summarize this page in 3-5 bullet points:\n\n${t.slice(0,3000)}`}],'You are a concise study assistant.'):'';
+      }));
+      sums.push(...res);
+    }
+    $('prog').textContent='Synthesizing…';
+    const out=await ai([{role:'user',content:`Synthesize page summaries ${r.start+1}–${r.end+1} into key lessons, technical specs, and strategic insights:\n\n${sums.join('\n\n---\n\n')}`}],'You are a study assistant writing chapter takeaways.');
+    messages.push({role:'assistant',content:`**Chapter Takeaways — Pages ${r.start+1}–${r.end+1}**\n\n${out}`});
+  } catch(e) { messages.push({role:'assistant',content:`**Error:** ${e.message}`}); }
+  finally { renderMessages(); setLoading(false); $('prog').style.display='none'; }
+}
+
+function renderMessages() {
+  const el=$('msgs'); el.innerHTML='';
+  for (const m of messages) {
+    const d=document.createElement('div');
+    d.className=`msg ${m.role==='user'?'mu':'ma'}`;
+    d.innerHTML=`<div class="ml">${m.role==='user'?'You':'AI'}</div><div class="mb">${md(m.content)}</div>`;
+    el.appendChild(d);
+  }
+  el.scrollTop=el.scrollHeight;
+}
+const md = t => t
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/^## (.+)$/gm,'<h3>$1</h3>').replace(/^### (.+)$/gm,'<h4>$1</h4>')
+  .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>')
+  .replace(/`(.+?)`/g,'<code>$1</code>')
+  .replace(/^- (.+)$/gm,'<li>$1</li>').replace(/(<li>.*?<\/li>)+/gs,'<ul>$&</ul>')
+  .replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');
+
+function setLoading(on) {
+  busy=on;
+  $('sbtn').disabled=on; $('sbtn').textContent=on?'Thinking…':'Send';
+  $('inp').disabled=on; $('tkbtn').disabled=on;
+}
+
+// ── Zoom ──────────────────────────────────────────────────────────────────────
+function reflow() { buildPlaceholders(); setupRenderObs(); setupPageObs(); updateZPct(); }
+function changeZoom(d) { if (!pdfDoc) return; scale=Math.max(.3,Math.min(3,scale+d)); reflow(); }
+function fitToWidth()  { if (!pdfDoc) return; scale=fitScale(); reflow(); }
+
+// ── Save highlights ───────────────────────────────────────────────────────────
+function saveHls() {
+  if (!highlights.length) { alert('No highlights yet.'); return; }
+  const blob=new Blob([JSON.stringify({version:1,highlights},null,2)],{type:'application/json'});
+  Object.assign(document.createElement('a'),{href:URL.createObjectURL(blob),download:'highlights.json'}).click();
+}
+
+// ── Resize handle ─────────────────────────────────────────────────────────────
+{ const rh=$('rh'), pp=$('pp');
+  let drag=false, sx=0, sw=0;
+  rh.addEventListener('mousedown',e=>{ drag=true; sx=e.clientX; sw=pp.offsetWidth; rh.classList.add('on'); document.body.style.userSelect='none'; });
+  document.addEventListener('mousemove',e=>{ if(!drag) return; const nw=Math.max(300,Math.min(window.innerWidth-250,sw+e.clientX-sx)); pp.style.width=`${(nw/$('main').offsetWidth*100).toFixed(1)}%`; });
+  document.addEventListener('mouseup',()=>{ if(!drag) return; drag=false; rh.classList.remove('on'); document.body.style.userSelect=''; if(pdfDoc) fitToWidth(); });
+}
+
+// ── Event wiring ──────────────────────────────────────────────────────────────
+$('obtn').addEventListener('click',  ()=>$('fi').click());
+$('fi').addEventListener('change', async e=>{ const f=e.target.files[0]; if(f){await loadPdf(await f.arrayBuffer());} e.target.value=''; });
+
+const dz=$('dz');
+dz.addEventListener('dragover', e=>{e.preventDefault();dz.classList.add('over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',async e=>{e.preventDefault();dz.classList.remove('over');const f=e.dataTransfer.files[0];if(f?.name.endsWith('.pdf'))await loadPdf(await f.arrayBuffer());});
+$('pscroll').addEventListener('dragover',e=>e.preventDefault());
+$('pscroll').addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f?.name.endsWith('.pdf'))await loadPdf(await f.arrayBuffer());});
+
+$('zout').addEventListener('click', ()=>changeZoom(-0.15));
+$('zin').addEventListener('click',  ()=>changeZoom(+0.15));
+$('ffit').addEventListener('click',  fitToWidth);
+$('shl').addEventListener('click',   saveHls);
+$('hlbtn').addEventListener('click', commitHl);
+$('askbtn').addEventListener('click',askSel);
+$('sbtn').addEventListener('click',  sendMsg);
+$('tkbtn').addEventListener('click', genTakeaways);
+$('inp').addEventListener('keydown', e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();} });
+
+$('pbtn').addEventListener('click', ()=>{ ctxMode='page'; $('pbtn').classList.add('on'); $('chbtn').classList.remove('on'); });
+$('chbtn').addEventListener('click',()=>{ ctxMode='chapter'; $('chbtn').classList.add('on'); $('pbtn').classList.remove('on'); });
+
+$('prov').addEventListener('change',()=>{updateProvUI();saveSetting();});
+['akey','amod','lmod'].forEach(id=>$(id).addEventListener('change',saveSetting));
+window.addEventListener('resize',()=>{ if(pdfDoc) fitToWidth(); });
+
+loadSettings();
+</script>
+</body>
+</html>
